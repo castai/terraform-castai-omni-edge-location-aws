@@ -330,7 +330,7 @@ resource "castai_edge_location" "this" {
   region             = var.region
   cluster_id         = var.cluster_id
   organization_id    = var.organization_id
-  control_plane_mode = "SHARED"
+  control_plane_mode = var.control_plane_mode
   control_plane      = var.control_plane
   networking         = var.networking
   liqo               = var.liqo
