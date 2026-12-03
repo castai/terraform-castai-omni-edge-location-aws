@@ -43,11 +43,9 @@ module "castai_aws_edge_location_new" {
 > **Warning**
 > This module expects the cluster to be onboarded to CAST AI with OMNI enabled.
 
-```hcl
-data "aws_availability_zones" "available" {
-  state = "available"
-}
+If `zones` is omitted, all available zones are used when creating a new VPC. When existing `subnet_ids` are provided, their zones are inferred automatically. Set `zones` explicitly to restrict the Edge Location to specific zones.
 
+```hcl
 module "castai_aws_edge_location" {
   source  = "castai/omni-edge-location-aws/castai"
   version = "~> 2.0"
@@ -55,7 +53,6 @@ module "castai_aws_edge_location" {
   cluster_id      = var.cluster_id
   organization_id = var.organization_id
   region          = "us-east-1"
-  zones           = data.aws_availability_zones.available.names
 
   tags = {
     ManagedBy = "terraform"
@@ -68,7 +65,7 @@ module "castai_aws_edge_location" {
 
 `control_plane_mode` accepts `SHARED` (the default), `DEDICATED`, or `NATIVE`. Use `NATIVE` only on a cluster where `omni-connect`, rather than `omni-agent`, is installed and the cluster is registered as NATIVE.
 
-With NATIVE, omni-connect handles joining external machines through `OmninetJoinRequests`. The `control_plane`, `networking`, `liqo`, and `addons` settings are not used for an EdgeCluster: omit them instead of configuring k0s or Liqo for this mode. AWS IAM, VPC/subnet, security-group, and optional instance-profile settings remain provider-specific inputs.
+With NATIVE, omni-connect handles joining external machines through `OmninetJoinRequests`. The `control_plane`, `networking`, `liqo`, and `addons` settings are not used for an EdgeCluster: omit them instead of configuring k0s or Liqo for this mode. Zones are discovered automatically by CAST AI. AWS IAM, VPC/subnet, security-group, and optional instance-profile settings remain provider-specific inputs.
 
 See [`examples/native`](./examples/native) for a minimal configuration. The mode requires CAST AI provider `>= 9.24.0`. These examples validate configuration; they do not provision a VM by themselves.
 
@@ -108,8 +105,10 @@ No modules.
 | [null_resource.validate](https://registry.terraform.io/providers/hashicorp/null/latest/docs/resources/resource) | resource |
 | [random_id.suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [aws_availability_zone.zones](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/availability_zone) | data source |
+| [aws_availability_zones.available](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/availability_zones) | data source |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
+| [aws_subnet.existing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/subnet) | data source |
 | [castai_omni_cluster.this](https://registry.terraform.io/providers/castai/castai/latest/docs/data-sources/omni_cluster) | data source |
 
 ## Inputs
@@ -134,7 +133,7 @@ No modules.
 | <a name="input_vpc_cidr"></a> [vpc\_cidr](#input\_vpc\_cidr) | CIDR block for the VPC (only used when creating a new VPC) | `string` | `"10.0.0.0/16"` | no |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | ID of existing VPC to use. If not provided, a new VPC will be created. | `string` | `null` | no |
 | <a name="input_vpc_peered"></a> [vpc\_peered](#input\_vpc\_peered) | Whether existing VPC is peered with main cluster's VPC. Field is ignored if vpc\_id is not provided or main cluster is not EKS | `bool` | `false` | no |
-| <a name="input_zones"></a> [zones](#input\_zones) | List of availability zones. When creating a new VPC, subnets will be created in these zones. When using existing VPC, must match the zones of the provided subnet\_ids (in the same order). | `list(string)` | n/a | yes |
+| <a name="input_zones"></a> [zones](#input\_zones) | List of availability zones. When creating a new VPC, subnets will be created in these zones; if omitted, all available zones are used. When using an existing VPC, must match the zones of the provided subnet\_ids (in the same order); if omitted, zones are inferred from the subnets. | `list(string)` | `null` | no |
 
 ## Outputs
 
