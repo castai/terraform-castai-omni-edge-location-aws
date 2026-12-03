@@ -55,26 +55,41 @@ data "aws_region" "current" {}
 locals {
   # Create subnet CIDR blocks (only used when creating new VPC)
   subnet_cidrs = var.subnet_ids == null ? [
-    for idx in range(length(var.zones)) :
+    for idx in range(length(local.zones)) :
     cidrsubnet(var.vpc_cidr, 8, idx)
   ] : []
 
   # Map zones to subnet IDs
   new_vpc_subnet_ids = var.subnet_ids == null ? {
     for idx in range(length(aws_subnet.main)) :
-    var.zones[idx] => aws_subnet.main[idx].id
+    local.zones[idx] => aws_subnet.main[idx].id
   } : {}
 
   existing_vpc_subnet_ids = var.subnet_ids != null ? {
-    for idx in range(length(var.zones)) :
-    var.zones[idx] => var.subnet_ids[idx]
+    for idx in range(length(local.zones)) :
+    local.zones[idx] => var.subnet_ids[idx]
   } : {}
 
   subnet_ids_map = var.subnet_ids == null ? local.new_vpc_subnet_ids : local.existing_vpc_subnet_ids
 }
 
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
+data "aws_subnet" "existing" {
+  for_each = var.subnet_ids == null ? toset([]) : toset(var.subnet_ids)
+  id       = each.value
+}
+
+locals {
+  zones = coalesce(var.zones, var.subnet_ids == null ? data.aws_availability_zones.available.names : [
+    for subnet_id in var.subnet_ids : data.aws_subnet.existing[subnet_id].availability_zone
+  ])
+}
+
 data "aws_availability_zone" "zones" {
-  for_each = toset(var.zones)
+  for_each = toset(local.zones)
   name     = each.value
 }
 
@@ -103,7 +118,7 @@ resource "null_resource" "validate" {
 
     precondition {
       condition = (
-        var.vpc_id == null || length(coalesce(var.zones, [])) == length(coalesce(var.subnet_ids, []))
+        var.vpc_id == null || var.zones == null || length(var.zones) == length(coalesce(var.subnet_ids, []))
       )
       error_message = "The number of zones must match the number of subnet_ids when using an existing VPC."
     }
@@ -238,16 +253,16 @@ resource "aws_internet_gateway" "main" {
 }
 
 resource "aws_subnet" "main" {
-  count = var.subnet_ids == null ? length(var.zones) : 0
+  count = var.subnet_ids == null ? length(local.zones) : 0
 
   vpc_id            = aws_vpc.main[0].id
   cidr_block        = local.subnet_cidrs[count.index]
-  availability_zone = var.zones[count.index]
+  availability_zone = local.zones[count.index]
 
   tags = merge(
     local.common_tags,
     {
-      Name = "${local.resource_name}-private-${var.zones[count.index]}"
+      Name = "${local.resource_name}-private-${local.zones[count.index]}"
     }
   )
 }
@@ -336,8 +351,8 @@ resource "castai_edge_location" "this" {
   liqo               = var.liqo
   description        = var.description != null ? var.description : local.default_description
   addons             = var.addons
-  zones = [
-    for zone in var.zones : {
+  zones = var.control_plane_mode == "NATIVE" ? null : [
+    for zone in local.zones : {
       id   = data.aws_availability_zone.zones[zone].zone_id
       name = zone
     }

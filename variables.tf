@@ -32,8 +32,9 @@ variable "vpc_cidr" {
 }
 
 variable "zones" {
-  description = "List of availability zones. When creating a new VPC, subnets will be created in these zones. When using existing VPC, must match the zones of the provided subnet_ids (in the same order)."
+  description = "List of availability zones. When creating a new VPC, subnets will be created in these zones; if omitted, all available zones are used. When using an existing VPC, must match the zones of the provided subnet_ids (in the same order); if omitted, zones are inferred from the subnets."
   type        = list(string)
+  default     = null
 }
 
 variable "vpc_id" {
